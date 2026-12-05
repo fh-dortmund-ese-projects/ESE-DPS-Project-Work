@@ -17,20 +17,28 @@ The project combines model-based systems engineering, distributed communication,
 - Refine the simulation using Pthreads and OpenMP.
 - Evaluate correctness, robustness, synchronization and performance.
 
+
 ## Current Development Status
 
-            Task | Status 
-|
-| Data, signals and events | Initial draft prepared |
-| Communication protocol | Initial concept prepared |
-| UML state machines | Initial code drafted |
-| Control behaviour | Initial specification prepared |
-| SysML architecture | Planned |
-| Sequential C++ implementation | Planned |
-| Pthreads / OpenMP | Planned |
-| Verification and testing | Planned |
-
-
+| Task | Status |
+|---|---|
+| GitHub repository structure and README | Completed |
+| Three use cases (UC-01, UC-02, UC-03) | Initial analysis completed |
+| Data, signals and events | Initial analysis completed |
+| V2V communication protocol | Initial specification completed |
+| Communication message types | Defined for all three use cases |
+| System requirements (REQ-01 to REQ-10) | Initial specification completed |
+| Requirements-to-use-case traceability | Defined |
+| System requirements diagram | Initial diagram prepared |
+| UML state machine diagrams | Prepared for all three use cases |
+| Control behaviour and distance management | Initial specification prepared; refinement pending |
+| Activity diagrams | Planned |
+| Sequence diagrams | Planned |
+| SysML architecture (BDD/IBD) | Planned |
+| Sequential C++ implementation | Starter code prepared; implementation pending |
+| Pthreads / OpenMP implementation | Planned |
+| Verification, testing and performance evaluation | Planned |
+ 
 
 ## Architecture
 
@@ -48,10 +56,10 @@ The development process follows iterative refinement:
 
 Requirements → Modeling → Functional Implementation → Concurrent Implementation → Verification
 
-## Next Development Iteration
-
-1. Finalize communication and control models.
-2. Develop initial SysML architecture.
-3. Implement a sequential truck platooning simulation.
-4. Introduce Pthreads and OpenMP.
-5. Define and execute verification scenarios.
+1. Review and refine the system requirements, use cases, and state machine diagrams.
+2. Develop activity and sequence diagrams for the three use cases.
+3. Define the ESE SysML analysis and design architecture (BDD/IBD).
+4. Refine distance control, communication failure handling, and system stability.
+5. Implement and test the sequential C++ truck platooning simulation.
+6. Refine the functional implementation using Pthreads and OpenMP.
+7. Perform functional verification, synchronization testing, and performance evaluation.
