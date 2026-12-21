@@ -42,11 +42,10 @@ The simulation will initially use a sequential model, followed by concurrent and
 
 ## Development Workflow
 
-Project activities are managed using GitHub Issues, branches, commits and pull requests.
-
-The development process follows iterative refinement:
-
-Requirements → Modeling → Functional Implementation → Concurrent Implementation → Verification
+Development follows the GitHub issue, branch, and pull request workflow in
+[docs/agile-workflow.md](docs/agile-workflow.md). New work starts as a story or
+bug issue with clear acceptance criteria; pull requests link back to an issue.
+The Maven CI workflow builds and tests changes targeting `main`.
 
 ## Next Development Iteration
 

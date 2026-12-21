@@ -1,0 +1,48 @@
+name: User story
+description: Propose a small, testable increment of project value
+title: "[Story]: "
+body:
+  - type: textarea
+    id: story
+    attributes:
+      label: User story
+      description: Describe the user, their need, and the outcome.
+      placeholder: "As a ..., I want ..., so that ..."
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Context
+      description: Why is this valuable? Include relevant requirements or scenario links.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance-criteria
+    attributes:
+      label: Acceptance criteria
+      description: List observable conditions that must be met.
+      placeholder: |
+        - [ ] Given ..., when ..., then ...
+        - [ ] ...
+    validations:
+      required: true
+  - type: textarea
+    id: definition-of-done
+    attributes:
+      label: Definition of done
+      description: Tests, documentation, and review expectations for this change.
+      value: |
+        - [ ] Acceptance criteria are met
+        - [ ] Relevant tests pass
+        - [ ] Related documentation is updated
+        - [ ] Change is reviewed and CI passes
+    validations:
+      required: true
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: Dependencies and notes
+      description: List blockers, dependencies, or implementation constraints.
+    validations:
+      required: false
