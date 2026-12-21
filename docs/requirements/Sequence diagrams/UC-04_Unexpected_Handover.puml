@@ -1,0 +1,73 @@
+
+@startuml
+title UC-04 - Unexpected Leader Loss and Succession
+
+autonumber
+
+participant "Old Leader" as OldLeader
+participant "Failure / Heartbeat Monitor" as Monitor
+participant "PlatoonManager" as PM
+participant "Pre-agreed Successor" as Successor
+participant "Other Followers" as Followers
+
+note over OldLeader,Monitor
+Normal operation:
+Leader sends HEARTBEAT every 100 ms.
+Monitor records the last valid heartbeat.
+end note
+
+loop Normal operation
+    OldLeader -> Monitor: HEARTBEAT
+end
+
+... No valid heartbeat for configured timeout (300 ms) ...
+
+Monitor -> Monitor: Detect timeout\nMark leader communication unavailable
+
+Monitor -> PM: LEADER_UNAVAILABLE\n(oldLeaderId, currentTerm)
+
+PM -> PM: Read currentTerm\nand ranked succession list
+
+loop Try candidates in ranked order until leadership is established
+    PM -> Successor: SUCCESSION_TRIGGER\n(candidateId, currentTerm)
+
+    Successor -> Successor: Check own eligibility\nand reachability
+
+    alt Candidate eligible and reachable
+
+        Successor ->> Followers: LEADER_CLAIM\n(oldLeaderId, candidateId,\ncurrentTerm, proposedTerm = currentTerm + 1)
+
+        Followers -> Followers: Validate candidate order\nand proposed leadership term
+
+        alt Claim valid
+            Successor -> Successor: Commit new leader role\nSet new leadership term
+
+            Successor ->> Followers: LEADER_ANNOUNCEMENT\n(newLeaderId, newTerm)
+
+            Followers -> Followers: Update leader ID and term\nReject messages with older terms
+
+        else Claim invalid
+            Followers --> Successor: Claim rejected
+            Successor --> PM: CANDIDATE_UNAVAILABLE
+            PM -> PM: Select next candidate
+        end
+
+    else Candidate unavailable
+        Successor --> PM: CANDIDATE_UNAVAILABLE
+        PM -> PM: Select next candidate
+    end
+end
+
+opt No eligible candidate succeeds
+    PM -> Followers: EXECUTE_SAFE_FALLBACK
+end
+
+note over OldLeader,Followers
+Assumptions:
+- Followers share a consistent ranked succession list.
+- Succession is deterministic, not full consensus.
+- Split-brain risk remains during network partition.
+- The unavailable old leader does not participate.
+end note
+
+@enduml

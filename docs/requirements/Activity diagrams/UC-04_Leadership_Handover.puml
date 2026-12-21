@@ -1,0 +1,60 @@
+@startuml UC04_Leadership_Handover
+title UC-04 Leadership Handover
+
+' Lane order
+|Triggering On-board System|
+|PlatoonManager|
+|Successor / Other Followers|
+
+|Triggering On-board System|
+start
+
+if (Handover type?) then (planned)
+
+  ' ===== Scenario A: planned leadership handover =====
+  :Request planned handover;
+  |PlatoonManager|
+  repeat
+    :Select next eligible successor;
+    :Send HANDOVER_REQUEST;
+    |Successor / Other Followers|
+    :Check eligibility and reply;
+    |PlatoonManager|
+  repeat while (Rejected and candidate left?) is (yes) not (no)
+
+  if (Accepted?) then (yes)
+    :Commit new leader\nand increment term;
+    :Announce new leader;
+    |Triggering On-board System|
+    :Relinquish leadership;
+  else (no)
+    |PlatoonManager|
+    :Abort handover and\nretain existing leader;
+  endif
+
+else (unexpected)
+
+  ' ===== Scenario B: unexpected leader loss =====
+  :Heartbeat timeout (300 ms):\nmark leader unavailable;
+  |PlatoonManager|
+  repeat
+    :Select next pre-agreed successor;
+    |Successor / Other Followers|
+    :Claim next leadership term;
+    :Validate successor and term;
+  repeat while (Invalid and candidate left?) is (yes) not (no)
+
+  if (Valid?) then (yes)
+    |PlatoonManager|
+    :Commit and announce new leader;
+    |Successor / Other Followers|
+    :Update leader information;
+  else (no)
+    |Successor / Other Followers|
+    :Execute safe fallback procedure;
+  endif
+
+endif
+
+stop
+@enduml

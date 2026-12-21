@@ -1,0 +1,52 @@
+
+@startuml
+title UC-04 - Planned Leadership Handover
+
+autonumber
+
+participant "Current Leader" as Leader
+participant "PlatoonManager" as PM
+participant "Successor Candidate" as Candidate
+participant "Other Followers" as Followers
+
+Leader -> PM: requestPlannedHandover(platoonId)
+
+PM -> PM: Read currentLeaderId, currentTerm\nand ranked succession list
+
+loop For each eligible candidate until handover succeeds
+    PM -> Candidate: HANDOVER_REQUEST\n(platoonId, currentTerm, proposedTerm)
+
+    Candidate -> Candidate: Check readiness and eligibility
+
+    alt Candidate accepts
+        Candidate --> PM: HANDOVER_ACK\n(candidateId, currentTerm, proposedTerm)
+
+        PM -> PM: Validate ACK and current leadership term
+
+        alt ACK valid
+            PM -> PM: Commit new leader\nIncrement leadership term
+
+            PM ->> Candidate: LEADER_ANNOUNCEMENT\n(newLeaderId, newTerm)
+
+            PM ->> Followers: LEADER_ANNOUNCEMENT\n(newLeaderId, newTerm)
+
+            PM --> Leader: HANDOVER_COMMITTED
+
+            Leader -> Leader: Relinquish leadership\nBecome follower or leave platoon
+
+        else ACK invalid or stale
+            PM -> PM: Mark candidate unavailable
+        end
+
+    else Candidate rejects or timeout
+        Candidate --> PM: HANDOVER_REJECT\n(or no response)
+        PM -> PM: Mark candidate unavailable
+    end
+end
+
+opt No candidate accepts
+    PM --> Leader: HANDOVER_ABORTED
+    Leader -> Leader: Retain leadership\nCancel departure if safe
+end
+
+@enduml
