@@ -1,167 +1,171 @@
-
 # Communication Protocol — Initial Specification
 
-## Objective
+## Objective and scope
 
-Define the communication approach between the leader truck and follower trucks to support platoon coordination, safe following, and fault handling.
+The Truck Platooning Protocol (TPP) coordinates leader and follower trucks for
+joining, leaving, status exchange, and fault handling. This first implementation
+covers only a simulated join over UDP on the local loopback interface
+(`127.0.0.1`). It does not connect to real vehicles or control physical trucks.
 
-## Communication Approach
+## Communication approach
 
 - Vehicle-to-Vehicle (V2V) communication.
-- Hybrid leader-follower and predecessor-follower architecture.
-- Continuous exchange of vehicle status information.
-- Event driven communication for joining, leaving, and emergencies.
-- Independent local control and communication-failure handling.
+- Leader-follower coordination with predecessor-follower status exchange.
+- Periodic status messages and event-driven coordination messages.
+- Each truck owns its state; other trucks use validated received messages.
+- Configuration is read-only while a scenario is running.
 
-## Data Classification
+## Data classification and ownership
 
-| Data Category | Description | Examples |
-|---|---|---|
-| Physical Data | Current physical state of the truck | Position, speed, acceleration |
-| Communication Data | Information used for message exchange and validation | Sender ID, receiver ID, message type, timestamp, sequence number |
-| Control Data | Information used for vehicle control | Target distance, desired acceleration, braking command |
-| Coordination Data | Information required for platoon management | Truck ID, platoon membership, predecessor ID, join/leave status |
-| Configuration Data | System and simulation parameters | Update interval, communication timeout, acceleration limits, simulation time step |
-
-## Data Ownership and Access
-
-- Each truck maintains and updates its own local state.
-- Remote vehicle information is accessed through received communication messages.
-- Received data is stored in a local communication buffer.
-- Configuration data is shared as read-only information.
-- Direct access to another truck's internal control state is avoided.
-- Concurrent access to shared resources is synchronized where necessary.
-
-## Protocol Selection
-
-The system proposes a custom application-specific Truck Platooning Protocol (TPP) over UDP.
-
-| Layer | Selected Technology |
+| Category | Examples |
 |---|---|
-| Application Protocol | Custom TPP |
-| Data Serialization | JSON |
-| Transport Protocol | UDP |
-| Network Protocol | IPv4 |
-| Communication Interface | POSIX Sockets |
+| Physical | Position, speed, acceleration, braking state |
+| Communication | Sender/receiver IDs, message type, timestamp, sequence |
+| Control | Target distance, desired acceleration, braking intent |
+| Coordination | Truck ID, membership, predecessor ID, join/leave status |
+| Configuration | Update interval, timeout, acceleration limits, simulation step |
 
-UDP is selected because vehicle status information is time sensitive and frequently updated. It allows newer messages to arrive independently without waiting for retransmission of previous data.
+Each truck maintains its own local state. Remote state is obtained from validated
+messages and kept in a local communication buffer. Direct access to another
+truck's internal control state is avoided; concurrent shared data must be
+synchronized.
 
-Message validation, acknowledgments where necessary, sequence numbers and timeout handling are managed at the application level.
+## Selected protocol stack
 
-## Communication Topology
+| Layer | Selection |
+|---|---|
+| Application | Custom Truck Platooning Protocol (TPP) |
+| Serialization | JSON |
+| Transport | UDP datagrams |
+| Network | IPv4 |
+| C++ interface | POSIX sockets |
+
+The current simulator uses UDP sockets bound only to `127.0.0.1`. UDP loss
+recovery, acknowledgements/retries, heartbeats, and communication timeout
+handling remain open implementation work. The demo must not be connected to a
+real V2V network, radio, or vehicle controller.
+
+## Communication topology
 
 | Information | Sender | Receiver |
 |---|---|---|
-| Vehicle Status | Preceding Truck | Immediate Follower |
-| Control Intent | Preceding Truck | Immediate Follower |
-| Join/Leave Request | Requesting Truck | Leader |
-| Join/Leave Response | Leader | Requesting Truck |
-| Membership Update | Leader | Affected Trucks |
-| Emergency Notification | Leader | All Active Followers |
-| Emergency Notification | Follower | Immediate Successor |
+| Vehicle status and control intent | Preceding truck | Immediate follower |
+| Join/leave request | Requesting truck | Leader |
+| Join/leave response | Leader | Requesting truck |
+| Membership update | Leader | Candidate and affected trucks |
+| Emergency notification | Leader | Active followers |
+| Emergency notification | Follower | Immediate successor |
 
-## Message Types
+## Common message envelope
 
-### UC-01 — Truck Joining and Leaving
+| Field | Type | Meaning |
+|---|---|---|
+| `protocolVersion` | integer | Protocol version; currently `1` |
+| `messageType` | string | TPP message name |
+| `senderId` | string | Originating truck ID |
+| `receiverId` | string | Intended truck ID |
+| `sequenceNumber` | unsigned integer | Per-sender/receiver ordering |
+| `timestampMs` | integer | Message creation time in Unix milliseconds |
+| `payload` | object | Data specific to the message type |
 
-- JOIN_REQUEST
-- JOIN_RESPONSE
-- LEAVE_REQUEST
-- LEAVE_RESPONSE
-- MEMBERSHIP_UPDATE
-- STATUS_UPDATE
+Sequence numbers increase separately for each sender/receiver pair. Receivers
+reject unknown protocol versions, malformed headers, unexpected senders,
+duplicate/out-of-order messages, and messages older than the configured
+freshness limit.
 
-### UC-02 — Maintaining Safe Following Distance
+Example `JOIN_REQUEST`:
 
-- STATUS_UPDATE
-- CONTROL_INTENT
-- EVENT_NOTIFICATION
+```json
+{
+  "protocolVersion": 1,
+  "messageType": "JOIN_REQUEST",
+  "senderId": "T1",
+  "receiverId": "T0",
+  "sequenceNumber": 1,
+  "timestampMs": 1797885000000,
+  "payload": {
+    "requestId": "join-T1-1",
+    "platoonId": "P1",
+    "truckId": "T1",
+    "desiredPosition": "TAIL",
+    "currentStatus": {
+      "positionM": 100.0,
+      "lengthM": 18.0,
+      "speedMps": 20.0,
+      "accelerationMps2": 0.0,
+      "braking": false
+    }
+  }
+}
+```
 
-### UC-03 — Emergency and Communication Failure Handling
+Positions are longitudinal front-bumper coordinates in metres, increasing in
+the direction of travel. The bumper gap from a predecessor to its follower is:
 
-- EVENT_NOTIFICATION
-- CONTROL_INTENT
-- STATUS_UPDATE
+```text
+gapM = predecessor.positionM - predecessor.lengthM - follower.positionM
+```
 
-## Message Structure
+The initial join policy uses
+`requiredGapM = max(minimumGapM, candidate.speedMps * timeHeadwaySeconds)`.
+These values are scenario configuration for demonstration only, not
+real-vehicle safety thresholds.
 
-Each message consists of a common header and a message-specific payload.
+## Join message flow (UC-01)
 
-| Header Field | Description |
+1. The candidate enters `Joining` and sends `JOIN_REQUEST` to the leader.
+2. The leader validates the request, candidate ID, platoon capacity, and tail
+   gap. It sends `JOIN_RESPONSE` with status `ACCEPTED`, or status `REJECTED`
+   and a reason such as `UNSAFE_GAP`, `DUPLICATE_TRUCK_ID`, or `PLATOON_FULL`.
+3. The candidate independently checks the assigned predecessor and required
+   gap. If the check succeeds, the leader sends `JOIN_PENDING` to current
+   followers so they know which truck is preparing to join.
+4. The candidate sends `JOIN_COMPLETED` to the leader after the safe-gap check.
+5. The leader commits the membership change and broadcasts
+   `MEMBERSHIP_UPDATE` with a new version and ordered truck/predecessor list.
+   The candidate enters `Following`; existing followers update their membership
+   view.
+
+The simulator seeds status values for each truck. Periodic
+`STATUS_UPDATE`/heartbeat, retransmission, and communication-failure behavior
+are follow-up work; they are not yet part of the join executable.
+
+## Message types
+
+| Message | Sender → receiver | Payload |
+|---|---|---|
+| `JOIN_REQUEST` | Candidate → leader | Request/platoon/truck IDs, desired position, current status |
+| `JOIN_RESPONSE` | Leader → candidate | Decision, reason, predecessor status, measured and required gap |
+| `JOIN_PENDING` | Leader → current followers | Request ID, candidate ID, assigned predecessor, target position |
+| `JOIN_COMPLETED` | Candidate → leader | Request ID, platoon ID, safe-gap confirmation, measured gap |
+| `MEMBERSHIP_UPDATE` | Leader → candidate and current followers | Membership version, ordered members and predecessor IDs |
+| `STATUS_UPDATE` | Predecessor → immediate follower | Position, speed, acceleration, braking status (planned) |
+| `CONTROL_INTENT` | Predecessor/leader → follower | Desired acceleration or braking intention (planned) |
+| `EVENT_NOTIFICATION` | Leader/follower → followers/successor | Emergency or fault event and status (planned) |
+| `LEAVE_REQUEST` / `LEAVE_RESPONSE` | Member ↔ leader | Leave request and approval (planned) |
+
+## Communication rules and parameters
+
+- Coordination messages are checked for version, sender, receiver, sequence,
+  freshness, and required payload fields.
+- Emergency events should not wait for the next periodic status update.
+- Missing valid status updates should trigger communication-failure handling
+  once the timeout behavior is implemented.
+- Membership changes are serialized by the leader. Parallel truck calculations
+  must use an immutable membership snapshot.
+- Emergency handling takes priority over normal cooperative driving.
+
+Initial design targets (not implemented or safety-validated):
+
+| Parameter | Proposed value |
 |---|---|
-| Protocol Version | Current protocol version |
-| Message Type | Identifies the purpose of the message |
-| Sender ID | Originating truck |
-| Receiver ID | Destination truck |
-| Sequence Number | Message ordering and duplicate detection |
-| Timestamp | Message generation time |
+| Status update interval | 100 ms |
+| Communication timeout | 300 ms |
+| Maximum status age | 300 ms |
+| Simulation time step | 100 ms |
 
-The payload contains relevant physical, control or coordination data depending on the message type.
+## Development status
 
-| Message Type | Payload Information |
-|---|---|
-| STATUS_UPDATE | Position, speed, acceleration, braking status |
-| CONTROL_INTENT | Desired acceleration or braking intention |
-| JOIN_REQUEST | Truck ID, current vehicle status |
-| JOIN_RESPONSE | Request ID, acceptance status, assigned predecessor |
-| LEAVE_REQUEST | Truck ID, request ID |
-| LEAVE_RESPONSE | Request ID, departure approval |
-| MEMBERSHIP_UPDATE | Platoon members, predecessor assignments, configuration version |
-| EVENT_NOTIFICATION | Event type, event status |
-
-## Communication Rules
-
-1. Trucks periodically exchange relevant vehicle status, even when vehicle values remain unchanged.
-2. Receivers validate message sender, sequence number and freshness.
-3. Emergency events are transmitted without waiting for the next periodic status update.
-4. Communication availability is monitored through periodic status messages.
-5. Missing valid status updates within the configured timeout trigger communication-failure handling.
-6. Outdated or duplicate status messages are discarded.
-7. Coordination messages use acknowledgments and bounded retries where necessary.
-8. Followers switch to local fallback control when communication becomes unavailable and valid local information remains available.
-9. Emergency handling takes priority over normal cooperative driving.
-
-## Communication Parameters
-
-| Parameter | Proposed Value |
-|---|---|
-| Status Update Interval | 100 ms |
-| Communication Timeout | 300 ms |
-| Maximum Status Age | 300 ms |
-| Simulation Time Step | 100 ms |
-
-## System Integration
-
-The communication module exchanges information between individual trucks and provides validated remote vehicle data to the local controller.
-
-| Component | Responsibility |
-|---|---|
-| Data Management | Maintain local vehicle and received communication data |
-| Protocol Module | Message generation, encoding, decoding and validation |
-| Communication Module | Message transmission and reception through UDP sockets |
-| Control Module | Process available information and calculate vehicle control commands |
-| Sequential C++ | Initial functional and communication validation |
-| Pthreads | Concurrent communication and truck execution |
-| OpenMP | Parallel vehicle-state and control calculations |
-
-All implementations use common data structures, message definitions and control logic.
-
-## Use Case Mapping
-
-- UC-01: Join/leave requests, responses and membership management.
-- UC-02: Periodic vehicle status exchange and distance control.
-- UC-03: Emergency notifications and communication failure detection through status update timeouts.
-
-## Open Engineering Decisions
-
-- Detailed message payload definitions and C++ data structures.
-- Socket and communication buffer implementation.
-- Thread synchronization and shared-memory access.
-- Message acknowledgment and recovery procedures.
-- Clock synchronization and timestamp validation.
-- Communication latency, packet loss and performance evaluation.
-
-## Development Status
-
-The communication architecture and protocol represent an initial specification. Implementation, integration, performance evaluation and safety validation are pending.
-
+Implemented: sequential localhost UDP/JSON join exchange and safe-gap,
+duplicate-ID, and capacity checks. Pthreads, OpenMP, leave handling, periodic
+status exchange, timeout recovery, and FreeRTOS are not yet implemented.
