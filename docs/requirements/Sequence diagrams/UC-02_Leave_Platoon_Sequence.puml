@@ -1,0 +1,60 @@
+
+@startuml
+title UC-02 - Leave Platoon (Sequence Diagram)
+
+autonumber
+
+actor Driver
+participant "Leaving Truck" as Truck
+participant PlatoonManager as PM
+participant "Other Platoon Members" as Members
+
+Driver -> Truck: requestLeave()
+Truck -> PM: LEAVE_REQUEST(truckId)
+
+PM -> PM: Validate leave request
+
+alt Invalid request
+
+    PM --> Truck: LEAVE_REJECTED
+    Truck --> Driver: Request rejected
+
+else Valid request
+
+    alt Leaving truck is leader
+
+        PM -> PM: Execute UC-04 Leadership Handover
+
+        alt Handover successful
+            PM -> PM: Confirm new leader
+        else Handover failed
+            PM --> Truck: DEPARTURE_DEFERRED
+        end
+
+    else Leaving truck is follower
+
+        PM -> PM: No handover required
+
+    end
+
+    opt Departure permitted
+
+        PM -> Members: Prepare safe separation
+        Members -> Members: Maintain safe gaps\n(UC-03 Keep Gap)
+        Members --> PM: Separation ready
+
+        PM --> Truck: DEPARTURE_CLEARANCE
+        Truck -> Truck: Leave formation
+        Truck -> PM: DEPARTURE_COMPLETED
+
+        PM -> PM: Update platoon membership
+        PM ->> Members: MEMBERSHIP_UPDATE
+
+        PM --> Truck: LEAVE_CONFIRMED
+        Truck --> Driver: Departure completed
+
+    end
+
+end
+
+@enduml

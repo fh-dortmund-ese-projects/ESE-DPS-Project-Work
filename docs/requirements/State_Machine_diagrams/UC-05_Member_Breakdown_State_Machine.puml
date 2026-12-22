@@ -1,0 +1,29 @@
+
+@startuml
+title UC-05 - Handle Member Breakdown (State Machine)
+
+[*] --> InPlatoon
+
+InPlatoon --> BreakdownDetected : Fault detected
+
+BreakdownDetected --> FailureReported : Report failure
+
+FailureReported --> HandoverPending : [Affected truck is leader]
+
+FailureReported --> SeparationPending : [Affected truck is follower]
+
+HandoverPending --> SeparationPending : [Handover successful]
+
+HandoverPending --> SafeStop : [Handover failed]
+
+SeparationPending --> ControlledExit : [Safe separation approved]
+
+SeparationPending --> SafeStop : [Separation unsafe]
+
+ControlledExit --> OutsidePlatoon : Departure confirmed
+
+SafeStop --> OutsidePlatoon : [Safe removal confirmed]
+
+OutsidePlatoon --> [*]
+
+@enduml

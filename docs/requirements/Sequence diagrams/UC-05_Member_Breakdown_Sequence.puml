@@ -1,0 +1,49 @@
+
+@startuml
+title UC-05 - Handle Member Breakdown (Sequence Diagram)
+
+autonumber
+
+participant "Affected Truck\n(On-board System)" as Truck
+participant PlatoonManager as PM
+participant "Other Platoon Members" as Members
+
+Truck -> PM: MEMBER_FAILURE(truckId, faultType, severity)
+
+PM -> PM: Assess failure and truck role
+
+alt Affected truck is leader
+
+    PM -> PM: Execute UC-04 Leadership Handover
+
+end
+
+alt Leader handover failed
+
+    PM ->> Members: Initiate safe fallback
+    PM -> Truck: SAFE_STOP_INSTRUCTION
+
+else Follower or handover successful
+
+    PM ->> Members: Prepare formation adjustment
+    Members -> Members: Maintain safe gaps\n(UC-03 Keep Gap)
+
+    alt Safe separation possible
+
+        PM -> Truck: SAFE_EXIT_APPROVED
+        Truck -> Truck: Perform controlled exit
+        Truck -> PM: MEMBER_EXITED
+
+        PM -> PM: Update platoon membership
+        PM ->> Members: MEMBERSHIP_UPDATE
+
+    else Separation unsafe
+
+        PM -> Truck: SAFE_STOP_INSTRUCTION
+        PM ->> Members: Maintain safe gaps\nand defer member removal
+
+    end
+
+end
+
+@enduml

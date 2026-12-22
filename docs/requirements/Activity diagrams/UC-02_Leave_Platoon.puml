@@ -1,0 +1,41 @@
+
+@startuml
+title UC-02 - Leave Platoon (Activity Diagram)
+
+|Leaving Truck / Driver|
+start
+:Request to leave platoon;
+
+|Platoon System|
+:Validate leave request;
+
+if (Request valid?) then (yes)
+
+  :Complete UC-04 if leaving truck is the leader;
+
+  :Coordinate safe separation\nusing UC-03 Keep Gap;
+
+  if (Handover complete if required\nand separation is safe?) then (yes)
+
+    |Leaving Truck / Driver|
+    :Leave formation and confirm departure;
+
+    |Platoon System|
+    :Update platoon membership;
+
+  else (no)
+
+    |Leaving Truck / Driver|
+    :Remain in platoon;\nDeparture deferred;
+
+  endif
+
+else (no)
+
+  |Leaving Truck / Driver|
+  :Remain in platoon;\nRequest rejected;
+
+endif
+
+stop
+@enduml

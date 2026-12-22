@@ -1,0 +1,51 @@
+
+@startuml
+title UC-05 - Handle Member Breakdown (Activity Diagram)
+
+|Affected Truck / On-board System|
+start
+:Detect vehicle or control-system failure;
+:Report member failure if communication is available;
+
+|PlatoonManager / Remaining Platoon|
+:Assess failure and affected truck role;
+
+if (Affected truck is leader?) then (yes)
+
+  :Execute UC-04 Leadership Handover;
+
+  if (Handover successful?) then (yes)
+  else (no)
+    :Initiate agreed safe fallback;
+
+    |Affected Truck / On-board System|
+    :Enter safe-stop procedure;
+    stop
+  endif
+
+endif
+
+|PlatoonManager / Remaining Platoon|
+:Coordinate safe response and\nadjust gaps using UC-03 Keep Gap;
+
+if (Can truck separate safely?) then (yes)
+
+  |Affected Truck / On-board System|
+  :Perform controlled exit;
+
+  |PlatoonManager / Remaining Platoon|
+  :Confirm removal and update membership;
+  :Notify remaining members;
+
+else (no)
+
+  |Affected Truck / On-board System|
+  :Enter safe-stop procedure;
+
+  |PlatoonManager / Remaining Platoon|
+  :Maintain safe gaps and defer removal;
+
+endif
+
+stop
+@enduml

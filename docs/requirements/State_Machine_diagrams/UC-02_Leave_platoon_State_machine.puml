@@ -1,0 +1,27 @@
+
+@startuml
+title UC-02 - Leave Platoon (State Machine)
+
+[*] --> InPlatoon
+
+InPlatoon --> LeaveRequested : Leave request
+
+LeaveRequested --> InPlatoon : Request rejected
+
+LeaveRequested --> HandoverPending : [Leader]
+
+LeaveRequested --> SeparationPending : [Follower]
+
+HandoverPending --> SeparationPending : [Handover successful]
+
+HandoverPending --> InPlatoon : [Handover failed]
+
+SeparationPending --> LeavingFormation : [Safe separation approved]
+
+SeparationPending --> InPlatoon : [Separation unsafe]
+
+LeavingFormation --> OutsidePlatoon : Departure completed
+
+OutsidePlatoon --> [*]
+
+@enduml
